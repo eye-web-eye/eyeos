@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EyeOS // UNKNOWN NODE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="bg-eye" aria-hidden="true">
+    <svg width="520" height="280" viewBox="0 0 520 280">
+      <ellipse cx="260" cy="140" rx="210" ry="95" fill="none" stroke="#e879f9" stroke-width="3"/>
+      <circle cx="260" cy="140" r="64" fill="#a855f7" opacity="0.75"/>
+      <circle cx="260" cy="140" r="26" fill="#05020a"/>
+    </svg>
+  </div>
+
+  <div class="boot-overlay" id="bootOverlay">
+    <div class="boot-box">
+      <div id="bootLines" style="display:flex; flex-direction:column; gap:6px;"></div>
+      <div class="boot-bar-wrap"><div class="boot-bar" id="bootBar"></div></div>
+      <div class="boot-foot">
+        <span id="bootPct">0%</span>
+        <button class="skip-btn" id="skipBoot" type="button">[ ПРОПУСТИТЬ ]</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="scare-overlay" id="scareOverlay" aria-hidden="true"></div>
+
+  <main id="desktop">
+    <div class="marquee-box" id="marqueeBox"></div>
+    <div class="desktop-icons" id="desktopIcons"></div>
+    <div id="pageStage"></div>
+  </main>
+
+  <div class="ctx-menu" id="ctxMenu">
+    <button class="sm-item" data-act="open-terminal">⌨️ Открыть Terminal.exe</button>
+    <button class="sm-item" data-act="open-note">📄 Открыть Note.txt</button>
+    <div class="sm-sep"></div>
+    <button class="sm-item" data-act="cascade">🪟 Упорядочить (Каскад)</button>
+    <button class="sm-item" data-act="toggle-all">⊟ Свернуть / Развернуть все</button>
+    <div class="sm-sep"></div>
+    <button class="sm-item" data-act="toggle-vhs">📼 Переключить VHS</button>
+    <button class="sm-item" data-act="sysinfo">ℹ Свойства EyeOS</button>
+  </div>
+
+  <div class="start-menu" id="startMenu">
+    <div class="sm-head">
+      <span>EyeOS v2.0</span>
+      <span id="smLevel">GUEST</span>
+    </div>
+    <div id="startMenuItems" style="display:flex; flex-direction:column; gap:4px;"></div>
+    <div class="sm-sep"></div>
+    <button class="sm-item" id="smToggleAll">⊟ Свернуть / Развернуть все</button>
+    <button class="sm-item" id="smCascade">🪟 Каскад окон</button>
+    <button class="sm-item" id="smSysInfo">ℹ Свойства системы</button>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <footer class="taskbar">
+    <div class="tb-left">
+      <button class="start-btn" id="startBtn" type="button">◉ EyeOS</button>
+      <div class="tb-tasks" id="tbTasks"></div>
+    </div>
+    <div class="tb-tray">
+      <span class="tray-badge" id="levelTag">GUEST (0/5)</span>
+      <button class="tray-btn vhs" id="vhsBtn" type="button">VHS: OFF</button>
+      <button class="tray-btn" id="soundBtn" type="button">ЗВУК: ON</button>
+      <span class="tray-clock" id="trayClock">14:09</span>
+      <button class="show-desktop-btn" id="showDesktopBtn" type="button" title="Свернуть / Развернуть все (Alt+D)">⊟</button>
+    </div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
