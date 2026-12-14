@@ -29,6 +29,10 @@ const FILES_REGISTRY = [
   { id: "f3", name: "cam_1997.mp4", type: "video", minLevel: 2, youtubeId: "" },
   { id: "f4", name: "signal_theme.mp3", type: "audio", minLevel: 0, src: "" },
   { id: "f5", name: "eye_scan.png", type: "image", minLevel: 1, src: "" }
+  { id: "z1", name: "ПРОСЬБА.mp3",        type: "audio", minLevel: 0, src: "assets/prosba.mp3" },
+  { id: "z2", name: "ЗНАКОМОЕМЕСТО.png",  type: "image", minLevel: 0, src: "assets/znakomoe_mesto.png" },
+  { id: "z3", name: "ХОЛОД.png",          type: "image", minLevel: 0, src: "assets/holod.png" },
+  { id: "z4", name: "УТЕРЯННЫЙ.mp4",      type: "video", minLevel: 0, src: "assets/uteryanniy.mp4" }
 ];
 
 const PUZZLE_CONFIG = {
