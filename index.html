@@ -1,0 +1,1942 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EyeOS // UNKNOWN NODE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #04060b;
+      --win: rgba(9, 13, 21, 0.94);
+      --head: #0e1522;
+      --taskbar: rgba(7, 10, 17, 0.94);
+      --border: rgba(56, 189, 248, 0.28);
+      --text: #dff2ff;
+      --muted: #64748b;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --gold: #facc15;
+      --magenta: #e879f9;
+      --red: #f87171;
+    }
+
+    body.theme-crimson {
+      --bg: #0a0203; --win: rgba(18, 4, 6, 0.94); --head: #1f070b; --taskbar: rgba(14, 3, 5, 0.94);
+      --border: rgba(248, 113, 113, 0.45); --text: #ffe4e6; --accent: #f87171; --green: #fb7185;
+      background-image: radial-gradient(circle at 50% 45%, rgba(220, 38, 38, 0.16), transparent 62%);
+    }
+
+    body.theme-void {
+      --bg: #05020a; --win: rgba(12, 5, 22, 0.92); --head: #180929; --taskbar: rgba(10, 4, 18, 0.94);
+      --border: rgba(232, 121, 249, 0.48); --text: #fae8ff; --accent: #e879f9; --green: #c084fc;
+      background-image: radial-gradient(circle at 50% 45%, rgba(168, 85, 247, 0.2), transparent 62%);
+    }
+
+    body.theme-matrix {
+      --bg: #020804; --win: rgba(4, 16, 7, 0.94); --head: #08200e; --taskbar: rgba(3, 12, 5, 0.94);
+      --border: rgba(52, 211, 153, 0.38); --text: #bbf7d0; --accent: #34d399; --green: #4ade80;
+    }
+
+    body.corrupt-mode .os-window {
+      transform: rotate(-0.8deg) skewX(0.5deg);
+      border-color: var(--red);
+      box-shadow: -5px 0 22px rgba(248, 113, 113, 0.25), 5px 0 22px rgba(56, 189, 248, 0.25);
+    }
+    body.flipped-mode #desktop { transform: rotate(180deg); }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background-color: var(--bg);
+      color: var(--text);
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      transition: background-color 0.4s ease, color 0.3s ease, filter 0.25s ease;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0, 0, 0, 0.2) 3px, rgba(0, 0, 0, 0.2) 4px);
+      background-size: 40px 40px, 40px 40px, 100% 4px;
+      pointer-events: none;
+      z-index: 9000;
+    }
+
+    .bg-eye {
+      position: fixed; inset: 0 0 46px 0; display: grid; place-items: center;
+      pointer-events: none; opacity: 0.05; transition: opacity 0.8s ease; z-index: 0;
+    }
+    body.theme-void .bg-eye { opacity: 0.26; }
+
+    body.vhs-mode { filter: contrast(1.1) saturate(1.15); }
+    body.vhs-mode::after {
+      content: ""; position: fixed; left: 0; right: 0; height: 60px;
+      background: linear-gradient(to bottom, transparent, rgba(232, 121, 249, 0.1), transparent);
+      pointer-events: none; z-index: 9001; animation: scanSweep 4s linear infinite;
+    }
+
+    body.glitch-fx { animation: glitchAnim 0.35s steps(2, end); }
+    body.shake-fx { animation: shakeAnim 0.42s ease; }
+
+    @keyframes scanSweep { 0% { top: -70px; } 100% { top: 105vh; } }
+    @keyframes glitchAnim {
+      0% { filter: hue-rotate(0deg); }
+      50% { filter: hue-rotate(150deg) invert(0.1); transform: translate(-4px, 2px); }
+      100% { filter: hue-rotate(0deg); }
+    }
+    @keyframes shakeAnim {
+      15%, 55%, 85% { transform: translate(-6px, 3px); }
+      35%, 70% { transform: translate(6px, -3px); }
+    }
+    @keyframes blink { 50% { opacity: 0.18; } }
+
+    /* ==================== ЭКРАН ЗАГРУЗКИ ==================== */
+    .boot-overlay {
+      position: fixed; inset: 0; background: #020306; z-index: 9800;
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+      transition: opacity 0.45s ease;
+    }
+    .boot-overlay.hidden { opacity: 0; pointer-events: none; }
+    .boot-box { width: min(680px, 100%); display: flex; flex-direction: column; gap: 10px; font-size: 0.84rem; color: var(--green); }
+    .boot-line { opacity: 0; transform: translateY(4px); animation: bootAppear 0.2s forwards; }
+    .boot-line.warn { color: var(--red); }
+    .boot-line.sys { color: var(--accent); }
+    @keyframes bootAppear { to { opacity: 1; transform: translateY(0); } }
+    .boot-bar-wrap { margin-top: 8px; border: 1px solid rgba(56, 189, 248, 0.35); height: 16px; border-radius: 4px; padding: 2px; background: #05080f; }
+    .boot-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--magenta)); transition: width 0.22s linear; }
+    .boot-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 0.74rem; color: var(--muted); }
+    .skip-btn {
+      font-family: inherit; font-size: 0.74rem; padding: 5px 10px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text); border-radius: 6px; cursor: pointer;
+    }
+    .skip-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ==================== СКРИМЕРЫ И БЛЭКАУТ ==================== */
+    .scare-overlay {
+      position: fixed; inset: 0; z-index: 9950;
+      display: none; align-items: center; justify-content: center;
+      background: #000; pointer-events: all;
+    }
+    .scare-overlay.active { display: flex; }
+    .scare-overlay.strobe { animation: strobeBg 0.09s infinite; }
+    @keyframes strobeBg { 0% { background: #000; } 50% { background: #450a0a; } 100% { background: #140014; } }
+    .scare-face { width: min(520px, 92vw); animation: scareZoom 0.12s infinite alternate; }
+    @keyframes scareZoom { from { transform: scale(1) translate(-3px, 2px); } to { transform: scale(1.07) translate(3px, -2px); } }
+    .blackout-eyes { display: flex; gap: 48px; opacity: 0; transition: opacity 0.25s ease; }
+    .blackout-eyes.visible { opacity: 1; }
+    .eye-glow { width: 16px; height: 16px; border-radius: 50%; background: #f0abfc; box-shadow: 0 0 22px 6px #d946ef; }
+
+    /* ==================== РАБОЧИЙ СТОЛ EyeOS ==================== */
+    #desktop {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      z-index: 2;
+    }
+
+    .marquee-box {
+      position: absolute;
+      border: 1px solid var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      pointer-events: none;
+      z-index: 5;
+      display: none;
+    }
+
+    .desktop-icons {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      display: flex;
+      flex-direction: column;
+      flex-wrap: wrap;
+      max-height: calc(100% - 36px);
+      gap: 10px;
+      z-index: 3;
+    }
+
+    .d-icon {
+      width: 88px;
+      padding: 9px 6px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .d-icon:hover { background: rgba(56, 189, 248, 0.08); border-color: rgba(56, 189, 248, 0.22); }
+    .d-icon.selected { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.55); }
+    .d-icon-glyph {
+      width: 40px; height: 40px; border-radius: 10px;
+      display: grid; place-items: center; font-size: 1.25rem;
+      background: rgba(14, 21, 34, 0.92); border: 1px solid var(--border);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+    }
+    .d-icon-name { font-size: 0.68rem; line-height: 1.25; text-shadow: 0 1px 4px #000; word-break: break-word; }
+
+    #pageStage { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+    .bg-watcher-eye {
+      position: absolute; width: 76px; height: 40px;
+      pointer-events: auto; cursor: pointer;
+      filter: drop-shadow(0 0 12px rgba(232, 121, 249, 0.55));
+      transition: transform 0.2s ease, opacity 0.25s ease;
+    }
+    .bg-watcher-eye:hover { transform: scale(1.14); }
+    .bg-watcher-eye.closing { opacity: 0; transform: scale(0.75); pointer-events: none; }
+
+    /* ==================== ОКНА ПРИЛОЖЕНИЙ ==================== */
+    .os-window {
+      position: absolute;
+      background: var(--win);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.78);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      backdrop-filter: blur(10px);
+      transition: box-shadow 0.2s, border-color 0.2s;
+    }
+    .os-window.focused {
+      border-color: var(--accent);
+      box-shadow: 0 24px 65px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(56, 189, 248, 0.18);
+    }
+    .os-window.minimized { display: none !important; }
+    .os-window.maximized {
+      left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0;
+    }
+    .os-window.maximized .os-resizer { display: none; }
+
+    .os-titlebar {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; padding: 8px 12px; background: var(--head);
+      border-bottom: 1px solid var(--border); font-size: 0.74rem; font-weight: 700;
+      cursor: grab; touch-action: none;
+    }
+    .os-titlebar:active { cursor: grabbing; }
+    .os-window.maximized .os-titlebar { cursor: default; }
+
+    .win-title-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .win-title-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+      background: var(--green); box-shadow: 0 0 8px var(--green); animation: blink 2s infinite;
+    }
+    body.vhs-mode .dot, body.theme-crimson .dot { background: var(--red); box-shadow: 0 0 10px var(--red); animation: blink 0.7s infinite; }
+
+    .win-actions { display: flex; gap: 5px; flex-shrink: 0; }
+    .win-btn {
+      width: 22px; height: 22px; border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1; font-family: inherit; font-size: 0.72rem; cursor: pointer; display: grid; place-items: center;
+    }
+    .win-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .win-btn.close:hover { border-color: var(--red); color: var(--red); }
+
+    .os-body {
+      flex: 1; display: flex; flex-direction: column;
+      overflow: hidden; user-select: text; position: relative;
+    }
+
+    .os-resizer {
+      position: absolute; right: 0; bottom: 0; width: 14px; height: 14px;
+      cursor: nwse-resize; z-index: 15;
+      background: linear-gradient(135deg, transparent 50%, rgba(56, 189, 248, 0.45) 50%);
+    }
+
+    /* ==================== ТЕРМИНАЛ И ЛИСТОК ==================== */
+    .term-log {
+      flex: 1; padding: 12px 14px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 7px; font-size: 0.78rem; line-height: 1.54;
+    }
+    .line { white-space: pre-wrap; word-break: break-word; }
+    .line.cmd { color: var(--gold); font-weight: 700; margin-top: 4px; }
+    .line.sys { color: #93c5fd; }
+    .line.ok { color: var(--green); }
+    .line.warn { color: var(--red); }
+    .line.lore { color: #f5d0fe; border-left: 2px solid var(--magenta); padding-left: 9px; }
+    .line.intruder {
+      color: #fecaca; background: rgba(248, 113, 113, 0.12);
+      border: 1px dashed rgba(248, 113, 113, 0.5); padding: 8px 10px; border-radius: 8px;
+    }
+
+    .input-bar {
+      display: flex; align-items: center; padding: 5px 12px;
+      background: rgba(0, 0, 0, 0.35); border-top: 1px solid var(--border);
+    }
+    .prompt { color: var(--accent); font-weight: 700; font-size: 0.77rem; margin-right: 7px; flex-shrink: 0; }
+    .cli-input {
+      flex: 1; background: transparent; border: none; color: #fff;
+      font-family: inherit; font-size: 0.81rem; padding: 7px 2px; outline: none;
+    }
+
+    .note-body {
+      padding: 12px 14px; background: #1c1915; color: #e7dec8;
+      display: flex; flex-direction: column; gap: 9px; flex: 1; overflow-y: auto; font-size: 0.74rem;
+    }
+    body.vhs-mode .note-body { background: #160910; }
+    .note-cmds-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .note-cmd-chip {
+      font-family: inherit; font-size: 0.71rem; padding: 3px 8px; border-radius: 5px;
+      background: rgba(255, 245, 220, 0.06); border: 1px solid rgba(250, 204, 21, 0.24);
+      color: #e7dec8; cursor: pointer;
+    }
+    .note-cmd-chip:hover { background: rgba(250, 204, 21, 0.18); border-color: var(--gold); color: #fff; }
+    .note-cmd-chip.base { color: #fde68a; }
+
+    .desk-note-morse {
+      display: none; margin-top: auto; padding-top: 8px;
+      border-top: 1px dashed rgba(248, 113, 113, 0.45); color: #fda4af;
+      text-shadow: 0 0 8px rgba(248, 113, 113, 0.45); word-spacing: 9px; font-weight: 700; font-size: 0.72rem;
+    }
+    body.vhs-mode .desk-note-morse { display: block; }
+
+    /* ==================== ПРИЛОЖЕНИЯ ==================== */
+    .app-pad { padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 0.75rem; overflow-y: auto; flex: 1; }
+    .ext-canvas { width: 100%; background: #030508; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); display: block; }
+    .ctrl-strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .mini-btn {
+      font-family: inherit; font-size: 0.71rem; padding: 4px 8px; border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); color: #cbd5e1; cursor: pointer;
+    }
+    .mini-btn:hover, .mini-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(56, 189, 248, 0.12); }
+
+    .pin-display { padding: 8px 12px; background: #030508; border: 1px solid var(--border); border-radius: 7px; font-size: 1.05rem; letter-spacing: 6px; text-align: center; color: var(--gold); }
+    .pin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .pin-key {
+      font-family: inherit; font-size: 0.88rem; font-weight: 700; padding: 8px; border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05); color: #fff; cursor: pointer;
+    }
+    .pin-key:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+
+    .cctv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .cctv-cell { position: relative; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.12); cursor: pointer; background: #020305; }
+    .cctv-cell.selected { border-color: var(--accent); }
+    .cctv-label { position: absolute; top: 4px; left: 6px; font-size: 0.62rem; color: #fff; text-shadow: 0 1px 4px #000; pointer-events: none; }
+
+    .breaker-row {
+      display: flex; justify-content: space-between; align-items: center; padding: 7px 10px;
+      border-radius: 7px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .switch-btn {
+      font-family: inherit; font-size: 0.72rem; font-weight: 700; padding: 4px 12px; border-radius: 5px; cursor: pointer;
+      border: 1px solid var(--red); background: rgba(248, 113, 113, 0.15); color: #fecaca;
+    }
+    .switch-btn.on { border-color: var(--green); background: rgba(52, 211, 153, 0.2); color: #a7f3d0; }
+    .power-meter { height: 12px; background: #030508; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.14); overflow: hidden; }
+    .power-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.25s, background 0.25s; }
+
+    /* Twitch.app */
+    .tw-bar {
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+      padding: 8px 10px; background: rgba(0, 0, 0, 0.28); border-bottom: 1px solid var(--border);
+    }
+    .tw-input {
+      width: 130px; padding: 4px 8px; border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.16); background: #05080f;
+      color: #fff; font-family: inherit; font-size: 0.72rem; outline: none;
+    }
+    .tw-stage {
+      flex: 1; display: flex; min-height: 300px; background: #030508; position: relative;
+    }
+    .tw-iframe {
+      flex: 1; width: 100%; height: 100%; border: none; min-width: 400px; min-height: 300px;
+    }
+    .tw-chat {
+      width: 240px; height: 100%; border: none; border-left: 1px solid var(--border);
+    }
+    .tw-warn {
+      padding: 20px; display: flex; flex-direction: column; justify-content: center;
+      align-items: center; text-align: center; gap: 12px; width: 100%; color: var(--muted); font-size: 0.78rem;
+    }
+
+    /* ==================== ПАНЕЛЬ ЗАДАЧ, ПУСК, КОНТЕКСТНОЕ МЕНЮ, ТОСТЫ ==================== */
+    .taskbar {
+      position: relative; z-index: 8500; height: 46px; background: var(--taskbar);
+      border-top: 1px solid var(--border); backdrop-filter: blur(12px);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 10px; gap: 10px;
+    }
+    .tb-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; overflow-x: auto; }
+    .start-btn {
+      font-family: inherit; font-size: 0.76rem; font-weight: 700; padding: 6px 12px; border-radius: 7px;
+      border: 1px solid rgba(232, 121, 249, 0.45); background: rgba(232, 121, 249, 0.12);
+      color: #f5d0fe; cursor: pointer; display: flex; align-items: center; gap: 7px; flex-shrink: 0;
+    }
+    .start-btn:hover, .start-btn.open { background: rgba(232, 121, 249, 0.25); border-color: var(--magenta); }
+
+    .tb-tasks { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
+    .tb-task {
+      font-family: inherit; font-size: 0.72rem; padding: 5px 10px; border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04);
+      color: #cbd5e1; cursor: pointer; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tb-task.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.14); color: #fff; }
+    .tb-task.minimized { opacity: 0.6; border-style: dashed; }
+
+    .tb-tray { display: flex; align-items: center; gap: 7px; flex-shrink: 0; font-size: 0.72rem; }
+    .tray-badge { padding: 3px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 0.68rem; font-weight: 700; }
+    .tray-btn {
+      font-family: inherit; font-size: 0.7rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); color: #cbd5e1; cursor: pointer;
+    }
+    .tray-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .tray-btn.vhs.on { border-color: var(--red); color: #fecaca; background: rgba(248, 113, 113, 0.2); }
+    .tray-clock { color: var(--muted); font-size: 0.73rem; padding: 0 4px; }
+
+    .show-desktop-btn {
+      width: 14px; height: 30px; border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.05);
+      color: var(--muted); cursor: pointer; font-size: 0.65rem; display: grid; place-items: center;
+    }
+    .show-desktop-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(56, 189, 248, 0.15); }
+
+    .start-menu, .ctx-menu {
+      position: fixed; background: var(--win); border: 1px solid var(--border);
+      border-radius: 10px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.88);
+      padding: 8px; display: none; flex-direction: column; gap: 4px; z-index: 8600;
+    }
+    .start-menu { bottom: 54px; left: 10px; width: 255px; }
+    .ctx-menu { width: 230px; }
+    .start-menu.open, .ctx-menu.open { display: flex; }
+
+    .sm-head {
+      padding: 5px 8px 7px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.73rem; color: var(--muted); display: flex; justify-content: space-between;
+    }
+    .sm-sep { height: 1px; background: rgba(255, 255, 255, 0.08); margin: 3px 0; }
+    .sm-item {
+      font-family: inherit; font-size: 0.75rem; text-align: left; padding: 6px 9px;
+      border-radius: 6px; border: 1px solid transparent; background: transparent;
+      color: var(--text); cursor: pointer; display: flex; align-items: center; gap: 8px;
+    }
+    .sm-item:hover { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.3); }
+
+    .toast-stack {
+      position: fixed; bottom: 58px; right: 14px; z-index: 8700;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .toast {
+      background: var(--win); border: 1px solid var(--accent); border-radius: 9px;
+      padding: 9px 13px; font-size: 0.74rem; color: var(--text);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7); max-width: 280px;
+      animation: toastIn 0.25s ease;
+    }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    @media (max-width: 760px) {
+      .tray-clock { display: none; }
+      .os-window { max-width: 94vw !important; }
+      .tw-iframe { min-width: 100%; }
+      .tw-chat { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-eye" aria-hidden="true">
+    <svg width="520" height="280" viewBox="0 0 520 280">
+      <ellipse cx="260" cy="140" rx="210" ry="95" fill="none" stroke="#e879f9" stroke-width="3"/>
+      <circle cx="260" cy="140" r="64" fill="#a855f7" opacity="0.75"/>
+      <circle cx="260" cy="140" r="26" fill="#05020a"/>
+    </svg>
+  </div>
+
+  <div class="boot-overlay" id="bootOverlay">
+    <div class="boot-box">
+      <div id="bootLines" style="display:flex; flex-direction:column; gap:6px;"></div>
+      <div class="boot-bar-wrap"><div class="boot-bar" id="bootBar"></div></div>
+      <div class="boot-foot">
+        <span id="bootPct">0%</span>
+        <button class="skip-btn" id="skipBoot" type="button">[ ПРОПУСТИТЬ ]</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="scare-overlay" id="scareOverlay" aria-hidden="true"></div>
+
+  <main id="desktop">
+    <div class="marquee-box" id="marqueeBox"></div>
+    <div class="desktop-icons" id="desktopIcons"></div>
+    <div id="pageStage"></div>
+  </main>
+
+  <div class="ctx-menu" id="ctxMenu">
+    <button class="sm-item" data-act="open-terminal">⌨️ Открыть Terminal.exe</button>
+    <button class="sm-item" data-act="open-note">📄 Открыть Note.txt</button>
+    <div class="sm-sep"></div>
+    <button class="sm-item" data-act="cascade">🪟 Упорядочить (Каскад)</button>
+    <button class="sm-item" data-act="toggle-all">⊟ Свернуть / Развернуть все</button>
+    <div class="sm-sep"></div>
+    <button class="sm-item" data-act="toggle-vhs">📼 Переключить VHS</button>
+    <button class="sm-item" data-act="sysinfo">ℹ Свойства EyeOS</button>
+  </div>
+
+  <div class="start-menu" id="startMenu">
+    <div class="sm-head">
+      <span>EyeOS v2.0</span>
+      <span id="smLevel">GUEST</span>
+    </div>
+    <div id="startMenuItems" style="display:flex; flex-direction:column; gap:4px;"></div>
+    <div class="sm-sep"></div>
+    <button class="sm-item" id="smToggleAll">⊟ Свернуть / Развернуть все</button>
+    <button class="sm-item" id="smCascade">🪟 Каскад окон</button>
+    <button class="sm-item" id="smSysInfo">ℹ Свойства системы</button>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <footer class="taskbar">
+    <div class="tb-left">
+      <button class="start-btn" id="startBtn" type="button">◉ EyeOS</button>
+      <div class="tb-tasks" id="tbTasks"></div>
+    </div>
+    <div class="tb-tray">
+      <span class="tray-badge" id="levelTag">GUEST (0/5)</span>
+      <button class="tray-btn vhs" id="vhsBtn" type="button">VHS: OFF</button>
+      <button class="tray-btn" id="soundBtn" type="button">ЗВУК: ON</button>
+      <span class="tray-clock" id="trayClock">14:09</span>
+      <button class="show-desktop-btn" id="showDesktopBtn" type="button" title="Свернуть / Развернуть все окна (Alt+D)">⊟</button>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. КРИПТОГРАФИЯ И МОРЗЕ
+    // =========================================================================
+    function sha256(str) {
+      const bytes = new TextEncoder().encode(str);
+      const K = [
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+      ];
+      const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+      const bitLen = bytes.length * 8;
+      const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+      const padded = new Uint8Array(paddedLen);
+      padded.set(bytes);
+      padded[bytes.length] = 0x80;
+      const view = new DataView(padded.buffer);
+      view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+      view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+      const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+      const w = new Uint32Array(64);
+      for (let i = 0; i < paddedLen; i += 64) {
+        for (let j = 0; j < 16; j++) w[j] = view.getUint32(i + j * 4, false);
+        for (let j = 16; j < 64; j++) {
+          const s0 = rotr(w[j - 15], 7) ^ rotr(w[j - 15], 18) ^ (w[j - 15] >>> 3);
+          const s1 = rotr(w[j - 2], 17) ^ rotr(w[j - 2], 19) ^ (w[j - 2] >>> 10);
+          w[j] = (w[j - 16] + s0 + w[j - 7] + s1) >>> 0;
+        }
+        let [a, b, c, d, e, f, g, h] = H;
+        for (let j = 0; j < 64; j++) {
+          const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+          const ch = (e & f) ^ ((~e) & g);
+          const temp1 = (h + S1 + ch + K[j] + w[j]) >>> 0;
+          const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const temp2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + temp1) >>> 0;
+          d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+        }
+        H[0]=(H[0]+a)>>>0; H[1]=(H[1]+b)>>>0; H[2]=(H[2]+c)>>>0; H[3]=(H[3]+d)>>>0;
+        H[4]=(H[4]+e)>>>0; H[5]=(H[5]+f)>>>0; H[6]=(H[6]+g)>>>0; H[7]=(H[7]+h)>>>0;
+      }
+      return H.map(x => x.toString(16).padStart(8, "0")).join("");
+    }
+
+    const MORSE_MAP = {
+      a: ".-", b: "-...", c: "-.-.", d: "-..", e: ".", f: "..-.",
+      g: "--.", h: "....", i: "..", j: ".---", k: "-.-", l: ".-..",
+      m: "--", n: "-.", o: "---", p: ".--.", q: "--.-", r: ".-.",
+      s: "...", t: "-", u: "..-", v: "...-", w: ".--", x: "-..-",
+      y: "-.--", z: "--.."
+    };
+
+    function textToMorse(str) {
+      return [...str.toLowerCase()].map(ch => MORSE_MAP[ch] || "").filter(Boolean).join(" ");
+    }
+
+    function checkDebugSecret(input) {
+      const target = [120, 75, 31, 28, 29, 24, 25, 30];
+      if (input.length !== target.length) return false;
+      for (let i = 0; i < target.length; i++) {
+        if ((input.charCodeAt(i) ^ 42) !== target[i]) return false;
+      }
+      return true;
+    }
+
+    // =========================================================================
+    // 2. УРОВНИ, СПИСОК СТРИМЕРОВ И КОНФИГ
+    // =========================================================================
+    const LEVELS = [
+      { id: 0, key: "guest",   label: "GUEST",   prompt: "guest@eyeos:~$",   color: "#94a3b8" },
+      { id: 1, key: "admin",   label: "ADMIN",   prompt: "admin@eyeos:~$",   color: "#38bdf8" },
+      { id: 2, key: "entity",  label: "ENTITY",  prompt: "entity@eyeos:~#",  color: "#34d399" },
+      { id: 3, key: "fallen",  label: "FALLEN",  prompt: "fallen@eyeos:~#",  color: "#f87171" },
+      { id: 4, key: "watcher", label: "WATCHER", prompt: "watcher@eyeos:~#", color: "#facc15" },
+      { id: 5, key: "theeye",  label: "THEEYE",  prompt: "THEEYE@VOID:~#",   color: "#e879f9" }
+    ];
+
+    const BASE_NOTE_COMMANDS = ["help", "levels", "vhs", "clear", "reset"];
+
+    // Каналы Twitch для Twitch.app (в Debug)
+    const TWITCH_CHANNELS = [
+      { channel: "woid_96", label: "Woid_96" },
+      { channel: "zvanie_z", label: "zvanie_Z" },
+      { channel: "len1nfromthemavsoley", label: "lenin_lenin" }
+    ];
+
+    const PUZZLE_CONFIG = {
+      storageKey: "eyeos_arg_v3",
+      level2Morse: "..-. .-. --- --.. . -. .-- --- .-. .-.. -..",
+      levelHashes: [
+        { level: 3, hash: "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8" },
+        { level: 4, hash: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" },
+        { level: 5, hash: "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92" }
+      ]
+    };
+
+    // =========================================================================
+    // 3. СОСТОЯНИЕ И ЗВУК
+    // =========================================================================
+    const desktop = document.getElementById("desktop");
+    const desktopIconsEl = document.getElementById("desktopIcons");
+    const marqueeBox = document.getElementById("marqueeBox");
+    const pageStage = document.getElementById("pageStage");
+    const tbTasks = document.getElementById("tbTasks");
+    const startBtn = document.getElementById("startBtn");
+    const startMenu = document.getElementById("startMenu");
+    const startMenuItems = document.getElementById("startMenuItems");
+    const ctxMenu = document.getElementById("ctxMenu");
+    const toastStack = document.getElementById("toastStack");
+    const levelTag = document.getElementById("levelTag");
+    const smLevel = document.getElementById("smLevel");
+    const vhsBtn = document.getElementById("vhsBtn");
+    const soundBtn = document.getElementById("soundBtn");
+    const trayClock = document.getElementById("trayClock");
+    const scareOverlay = document.getElementById("scareOverlay");
+
+    let state = loadState();
+    let soundOn = true;
+    let audioCtx = null;
+    let cmdHistory = [];
+    let historyIdx = -1;
+    let inputLocked = false;
+    let eyesTracking = false;
+
+    let termLogEl = null, cliInputEl = null, promptLabelEl = null, noteCmdsListEl = null, noteCountEl = null;
+
+    function createDefaultState() {
+      return {
+        level: 0, debug: false, vhs: false, theme: "default", corrupt: false, flipped: false,
+        unlockedApps: [], enteredCommands: [...BASE_NOTE_COMMANDS]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(PUZZLE_CONFIG.storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed.enteredCommands)) parsed.enteredCommands = [...BASE_NOTE_COMMANDS];
+          if (!Array.isArray(parsed.unlockedApps)) parsed.unlockedApps = [];
+          return parsed;
+        }
+      } catch (_) {}
+      return createDefaultState();
+    }
+
+    function saveState() {
+      try { localStorage.setItem(PUZZLE_CONFIG.storageKey, JSON.stringify(state)); } catch (_) {}
+      applyVisualState();
+      renderDesktopIcons();
+      renderStartMenu();
+      renderDeskNote();
+    }
+
+    function recordValidCommand(cmdStr) {
+      const normalized = cmdStr.trim().replace(/\s+/g, " ").toLowerCase();
+      if (!normalized) return;
+      if (!state.enteredCommands.some(c => c.toLowerCase() === normalized)) {
+        state.enteredCommands.push(normalized);
+        saveState();
+      }
+    }
+
+    function showToast(text) {
+      const t = document.createElement("div");
+      t.className = "toast";
+      t.innerHTML = text;
+      toastStack.appendChild(t);
+      setTimeout(() => { t.style.opacity = "0"; t.style.transition = "opacity 0.3s"; setTimeout(() => t.remove(), 300); }, 2800);
+    }
+
+    function applyVisualState() {
+      if (state.debug) {
+        levelTag.textContent = "DEBUG (MAX)";
+        levelTag.style.color = "#fbbf24"; levelTag.style.borderColor = "#fbbf24";
+        smLevel.textContent = "DEBUG";
+        if (promptLabelEl) promptLabelEl.textContent = "debug@eyeos:~#";
+      } else {
+        const lvl = LEVELS[state.level] || LEVELS[0];
+        levelTag.textContent = `${lvl.label} (${lvl.id}/5)`;
+        levelTag.style.color = lvl.color; levelTag.style.borderColor = lvl.color;
+        smLevel.textContent = lvl.label;
+        if (promptLabelEl) promptLabelEl.textContent = lvl.prompt;
+      }
+
+      document.body.classList.remove("theme-crimson", "theme-void", "theme-matrix");
+      if (state.theme && state.theme !== "default") document.body.classList.add(`theme-${state.theme}`);
+      document.body.classList.toggle("vhs-mode", !!state.vhs);
+      document.body.classList.toggle("corrupt-mode", !!state.corrupt);
+      document.body.classList.toggle("flipped-mode", !!state.flipped);
+
+      vhsBtn.textContent = state.vhs ? "VHS: ON ●" : "VHS: OFF";
+      vhsBtn.classList.toggle("on", !!state.vhs);
+      updateClock();
+    }
+
+    function updateClock() {
+      if (state.vhs) {
+        trayClock.textContent = "14.09.1997"; trayClock.style.color = "#f87171";
+      } else {
+        const d = new Date();
+        trayClock.textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
+        trayClock.style.color = "";
+      }
+    }
+    setInterval(updateClock, 1000);
+
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function beep(freq = 640, dur = 0.05, type = "square", vol = 0.04) {
+      if (!soundOn) return;
+      try {
+        const ctx = getAudioCtx(), osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = type; osc.frequency.value = freq;
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    function playScreamerSound(dur = 0.65) {
+      if (!soundOn) return;
+      try {
+        const ctx = getAudioCtx(), now = ctx.currentTime;
+        [135, 193, 620, 890].forEach(f => {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = "sawtooth"; osc.frequency.setValueAtTime(f, now);
+          osc.frequency.linearRampToValueAtTime(f * 1.45, now + dur);
+          g.gain.setValueAtTime(0.07, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(g); g.connect(ctx.destination); osc.start(now); osc.stop(now + dur);
+        });
+        const bufSize = ctx.sampleRate * dur, buf = ctx.createBuffer(1, bufSize, ctx.sampleRate), data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = ctx.createBufferSource(); noise.buffer = buf;
+        const ng = ctx.createGain(); ng.gain.setValueAtTime(0.12, now); ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        noise.connect(ng); ng.connect(ctx.destination); noise.start(now);
+      } catch (_) {}
+    }
+
+    function triggerGlitch(shake = false) {
+      document.body.classList.add("glitch-fx");
+      if (shake) document.body.classList.add("shake-fx");
+      setTimeout(() => document.body.classList.remove("glitch-fx", "shake-fx"), 430);
+    }
+
+    // =========================================================================
+    // 4. МЕНЕДЖЕР ОКОН EyeOS
+    // =========================================================================
+    const openWindows = new Map();
+    let topZ = 20;
+    let cascadeStep = 0;
+    let lastVisibleBeforeMinAll = [];
+
+    function focusWindow(id) {
+      const entry = openWindows.get(id);
+      if (!entry) return;
+      entry.el.classList.remove("minimized");
+      entry.el.style.zIndex = ++topZ;
+      openWindows.forEach((v, k) => {
+        const isMin = v.el.classList.contains("minimized");
+        v.el.classList.toggle("focused", k === id);
+        v.tbBtn.classList.toggle("active", k === id && !isMin);
+        v.tbBtn.classList.toggle("minimized", isMin);
+      });
+    }
+
+    function minimizeWindow(id) {
+      const entry = openWindows.get(id);
+      if (!entry) return;
+      entry.el.classList.add("minimized");
+      entry.el.classList.remove("focused");
+      entry.tbBtn.classList.remove("active");
+      entry.tbBtn.classList.add("minimized");
+    }
+
+    function toggleMaximizeWindow(id) {
+      const entry = openWindows.get(id);
+      if (!entry) return;
+      const isMax = entry.el.classList.toggle("maximized");
+      const maxBtn = entry.el.querySelector(".win-btn.max");
+      if (maxBtn) maxBtn.textContent = isMax ? "❐" : "□";
+      focusWindow(id);
+    }
+
+    function closeWindow(id) {
+      const entry = openWindows.get(id);
+      if (!entry) return;
+      entry.el.remove();
+      entry.tbBtn.remove();
+      openWindows.delete(id);
+    }
+
+    function toggleMinimizeAll() {
+      if (openWindows.size === 0) return;
+      const visibleIds = [];
+      openWindows.forEach((v, k) => {
+        if (!v.el.classList.contains("minimized")) visibleIds.push(k);
+      });
+
+      if (visibleIds.length > 0) {
+        lastVisibleBeforeMinAll = visibleIds;
+        visibleIds.forEach(minimizeWindow);
+        beep(420, 0.04, "sine");
+      } else {
+        const toRestore = lastVisibleBeforeMinAll.length
+          ? lastVisibleBeforeMinAll.filter(id => openWindows.has(id))
+          : [...openWindows.keys()];
+        toRestore.forEach(id => focusWindow(id));
+        beep(680, 0.04, "sine");
+      }
+    }
+
+    function cascadeWindows() {
+      let step = 0;
+      const dw = desktop.clientWidth || window.innerWidth;
+      const dh = desktop.clientHeight || (window.innerHeight - 46);
+      openWindows.forEach((entry, id) => {
+        entry.el.classList.remove("maximized", "minimized");
+        const maxBtn = entry.el.querySelector(".win-btn.max");
+        if (maxBtn) maxBtn.textContent = "□";
+        const x = Math.min(40 + step * 32, Math.max(10, dw - entry.el.offsetWidth - 16));
+        const y = Math.min(24 + step * 30, Math.max(10, dh - entry.el.offsetHeight - 16));
+        entry.el.style.left = `${x}px`;
+        entry.el.style.top = `${y}px`;
+        focusWindow(id);
+        step++;
+      });
+    }
+
+    function createAppWindow({ id, title, icon, width = 380, height = 340, minWidth = 260, minHeight = 160, x, y, onMount }) {
+      if (openWindows.has(id)) {
+        focusWindow(id);
+        return openWindows.get(id);
+      }
+
+      const dw = desktop.clientWidth || window.innerWidth;
+      const dh = desktop.clientHeight || (window.innerHeight - 46);
+      const w = Math.min(width, dw - 24);
+      const h = Math.min(height, dh - 24);
+
+      let posX = typeof x === "number" ? x : Math.min(125 + (cascadeStep % 5) * 28, Math.max(12, dw - w - 16));
+      let posY = typeof y === "number" ? y : Math.min(24 + (cascadeStep % 5) * 26, Math.max(12, dh - h - 16));
+      if (typeof x !== "number") cascadeStep++;
+
+      posX = Math.max(8, Math.min(posX, dw - w - 8));
+      posY = Math.max(8, Math.min(posY, dh - h - 8));
+
+      const win = document.createElement("div");
+      win.className = "os-window";
+      win.style.width = `${w}px`;
+      win.style.height = `${h}px`;
+      win.style.left = `${posX}px`;
+      win.style.top = `${posY}px`;
+      win.style.zIndex = ++topZ;
+
+      win.innerHTML = `
+        <div class="os-titlebar">
+          <div class="win-title-left">
+            <span class="dot"></span>
+            <span class="win-title-text">${icon} ${title}</span>
+          </div>
+          <div class="win-actions">
+            <button class="win-btn min" type="button" title="Свернуть">—</button>
+            <button class="win-btn max" type="button" title="Развернуть">□</button>
+            <button class="win-btn close" type="button" title="Закрыть">✕</button>
+          </div>
+        </div>
+        <div class="os-body"></div>
+        <div class="os-resizer" title="Изменить размер"></div>
+      `;
+
+      const tbBtn = document.createElement("button");
+      tbBtn.type = "button";
+      tbBtn.className = "tb-task";
+      tbBtn.textContent = `${icon} ${title}`;
+      tbBtn.addEventListener("click", () => {
+        const isMin = win.classList.contains("minimized");
+        const isFocused = win.classList.contains("focused");
+        if (isMin || !isFocused) focusWindow(id);
+        else minimizeWindow(id);
+      });
+      tbTasks.appendChild(tbBtn);
+
+      win.addEventListener("pointerdown", () => focusWindow(id));
+      win.querySelector(".min").addEventListener("click", (e) => { e.stopPropagation(); minimizeWindow(id); });
+      win.querySelector(".max").addEventListener("click", (e) => { e.stopPropagation(); toggleMaximizeWindow(id); });
+      win.querySelector(".close").addEventListener("click", (e) => { e.stopPropagation(); closeWindow(id); });
+
+      const bar = win.querySelector(".os-titlebar");
+      bar.addEventListener("dblclick", (e) => {
+        if (!e.target.closest(".win-actions")) toggleMaximizeWindow(id);
+      });
+
+      let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
+      bar.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(".win-actions") || win.classList.contains("maximized")) return;
+        dragging = true; startX = e.clientX; startY = e.clientY;
+        origX = parseFloat(win.style.left) || 0; origY = parseFloat(win.style.top) || 0;
+        bar.setPointerCapture(e.pointerId);
+      });
+      bar.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const maxW = (desktop.clientWidth || window.innerWidth) - win.offsetWidth - 4;
+        const maxH = (desktop.clientHeight || window.innerHeight - 46) - win.offsetHeight - 4;
+        win.style.left = `${Math.max(4, Math.min(origX + (e.clientX - startX), maxW))}px`;
+        win.style.top = `${Math.max(4, Math.min(origY + (e.clientY - startY), maxH))}px`;
+      });
+      bar.addEventListener("pointerup", () => { dragging = false; });
+
+      const resizer = win.querySelector(".os-resizer");
+      let resizing = false, rStartX = 0, rStartY = 0, origW = 0, origH = 0;
+      resizer.addEventListener("pointerdown", (e) => {
+        if (win.classList.contains("maximized")) return;
+        e.stopPropagation();
+        resizing = true; rStartX = e.clientX; rStartY = e.clientY;
+        origW = win.offsetWidth; origH = win.offsetHeight;
+        resizer.setPointerCapture(e.pointerId);
+      });
+      resizer.addEventListener("pointermove", (e) => {
+        if (!resizing) return;
+        const maxW = (desktop.clientWidth || window.innerWidth) - (parseFloat(win.style.left) || 0) - 6;
+        const maxH = (desktop.clientHeight || window.innerHeight - 46) - (parseFloat(win.style.top) || 0) - 6;
+        win.style.width = `${Math.max(minWidth, Math.min(origW + (e.clientX - rStartX), maxW))}px`;
+        win.style.height = `${Math.max(minHeight, Math.min(origH + (e.clientY - rStartY), maxH))}px`;
+      });
+      resizer.addEventListener("pointerup", () => { resizing = false; });
+
+      desktop.appendChild(win);
+      const bodyEl = win.querySelector(".os-body");
+      const entry = { el: win, body: bodyEl, tbBtn };
+      openWindows.set(id, entry);
+      focusWindow(id);
+
+      if (onMount) onMount(bodyEl);
+      return entry;
+    }
+
+    // =========================================================================
+    // 5. РЕЕСТР ПРИЛОЖЕНИЙ EyeOS
+    // =========================================================================
+    const APPS = {
+      terminal: {
+        id: "app-terminal", title: "Terminal.exe", icon: "⌨️",
+        open: () => {
+          const dw = desktop.clientWidth || window.innerWidth;
+          const w = Math.min(460, dw - 24);
+          const win = createAppWindow({
+            id: "app-terminal", title: "Terminal // NODE 14:09", icon: "⌨️",
+            width: w, height: 420, x: Math.max(12, dw - w - 22), y: 20,
+            onMount: (body) => {
+              body.innerHTML = `
+                <div class="term-log" id="termLog"></div>
+                <form class="input-bar" id="cliForm">
+                  <span class="prompt" id="promptLabel">guest@eyeos:~$</span>
+                  <input type="text" class="cli-input" id="cliInput" placeholder="Введите команду..." autocomplete="off" />
+                </form>
+              `;
+              termLogEl = body.querySelector("#termLog");
+              cliInputEl = body.querySelector("#cliInput");
+              promptLabelEl = body.querySelector("#promptLabel");
+
+              body.querySelector("#cliForm").addEventListener("submit", (e) => {
+                e.preventDefault(); handleCommand(cliInputEl.value); cliInputEl.value = "";
+              });
+
+              const AC_BASE = ["help", "levels", "vhs", "clear", "reset"];
+              const AC_DEBUG = ["event radar", "event cctv", "event keypad", "event power", "event twitch", "event eyes", "event screamer", "event blackout", "event stalker", "event breach", "theme default", "theme crimson", "theme void", "theme matrix", "corrupt", "flip", "restore", "unlock ", "debug off"];
+
+              cliInputEl.addEventListener("keydown", (e) => {
+                if (e.key === "ArrowUp" && historyIdx < cmdHistory.length - 1) { e.preventDefault(); cliInputEl.value = cmdHistory[++historyIdx]; }
+                else if (e.key === "ArrowDown") { e.preventDefault(); cliInputEl.value = historyIdx > 0 ? cmdHistory[--historyIdx] : (historyIdx = -1, ""); }
+                else if (e.key === "Tab") {
+                  e.preventDefault();
+                  const v = cliInputEl.value.toLowerCase();
+                  const list = state.debug ? [...AC_BASE, ...AC_DEBUG] : AC_BASE;
+                  const m = list.find(c => c.startsWith(v));
+                  if (m) cliInputEl.value = m;
+                }
+              });
+
+              addLine("Соединение установлено. Введите <b>help</b>.", "ok");
+              applyVisualState();
+            }
+          });
+          if (cliInputEl) cliInputEl.focus();
+          return win;
+        }
+      },
+
+      note: {
+        id: "app-note", title: "Note.txt", icon: "📄",
+        open: () => {
+          const dw = desktop.clientWidth || window.innerWidth;
+          const dh = desktop.clientHeight || (window.innerHeight - 46);
+          const w = Math.min(460, dw - 24);
+          return createAppWindow({
+            id: "app-note", title: "Листок // Команды", icon: "📄",
+            width: w, height: 175, x: Math.max(12, dw - w - 22), y: Math.min(454, Math.max(20, dh - 190)),
+            onMount: (body) => {
+              body.innerHTML = `
+                <div class="note-body">
+                  <div style="display:flex; justify-content:space-between; color:#fbbf24; font-weight:700;">
+                    <span>ЗАПИСАННЫЕ КОМАНДЫ</span>
+                    <span id="noteCount">5 шт.</span>
+                  </div>
+                  <div class="note-cmds-list" id="noteCmdsList"></div>
+                  <div class="desk-note-morse" aria-label="Скрытое сообщение">
+                    ..-. .-. --- --.. . -. .-- --- .-. .-.. -..
+                  </div>
+                </div>
+              `;
+              noteCmdsListEl = body.querySelector("#noteCmdsList");
+              noteCountEl = body.querySelector("#noteCount");
+              renderDeskNote();
+            }
+          });
+        }
+      },
+
+      sysinfo: {
+        id: "app-sysinfo", title: "System.info", icon: "ℹ",
+        open: () => createAppWindow({
+          id: "app-sysinfo", title: "Свойства EyeOS", icon: "ℹ",
+          width: 340, height: 240,
+          onMount: (body) => {
+            const lvl = state.debug ? "DEBUG (MAX)" : `${(LEVELS[state.level] || LEVELS[0]).label} (${state.level}/5)`;
+            body.innerHTML = `
+              <div class="app-pad">
+                <div style="color:var(--accent); font-weight:700; font-size:0.9rem;">EyeOS Workstation v2.0</div>
+                <div style="color:var(--muted); line-height:1.6;">
+                  • <b>Узел:</b> NODE 14:09<br>
+                  • <b>Доступ:</b> ${lvl}<br>
+                  • <b>Хост:</b> ${window.location.hostname || "local (file://)"}<br>
+                  • <b>Управление:</b> двойной клик открывает иконки, Alt+D сворачивает/разворачивает все окна, ПКМ открывает меню стола.
+                </div>
+              </div>
+            `;
+          }
+        })
+      },
+
+      twitch: {
+        id: "app-twitch", title: "Twitch.app", icon: "📺",
+        open: (initialChannel) => {
+          const targetCh = (initialChannel || TWITCH_CHANNELS[0].channel).toLowerCase().trim();
+          const entry = createAppWindow({
+            id: "app-twitch", title: "Twitch // Live Monitor", icon: "📺",
+            width: 560, height: 420, minWidth: 420, minHeight: 360,
+            onMount: (body) => {
+              let currentCh = targetCh;
+              let showChat = false;
+
+              body.innerHTML = `
+                <div class="tw-bar">
+                  ${TWITCH_CHANNELS.map(c => `<button class="mini-btn tw-ch-btn" data-ch="${c.channel}">${c.label}</button>`).join("")}
+                  <input type="text" class="tw-input" id="twCustomInput" placeholder="Другой канал..." />
+                  <button class="mini-btn" id="twGoBtn">OK</button>
+                  <button class="mini-btn" id="twChatBtn" style="margin-left:auto;">Чат: OFF</button>
+                </div>
+                <div class="tw-stage" id="twStage"></div>
+              `;
+
+              const stage = body.querySelector("#twStage");
+              const customInp = body.querySelector("#twCustomInput");
+              const chatBtn = body.querySelector("#twChatBtn");
+
+              function renderPlayer() {
+                body.querySelectorAll(".tw-ch-btn").forEach(b => {
+                  b.classList.toggle("active", b.dataset.ch === currentCh);
+                });
+                const host = window.location.hostname;
+                const isLocal = window.location.protocol === "file:" || !host;
+
+                if (isLocal) {
+                  stage.innerHTML = `
+                    <div class="tw-warn">
+                      <div style="color:var(--red); font-weight:700;">[ТРЕБУЕТСЯ HTTPS / GITHUB PAGES]</div>
+                      <div>Twitch блокирует встроенный плеер при открытии с диска (<code>file://</code>). Загрузите файл на <b>GitHub Pages</b> или откройте через <code>localhost</code>, и трансляция <b>${currentCh}</b> заработает автоматически.</div>
+                      <a class="mini-btn active" href="https://www.twitch.tv/${encodeURIComponent(currentCh)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Открыть twitch.tv/${currentCh} ↗</a>
+                    </div>
+                  `;
+                  return;
+                }
+
+                const parent = encodeURIComponent(host);
+                const playerUrl = `https://player.twitch.tv/?channel=${encodeURIComponent(currentCh)}&parent=${parent}&muted=false`;
+                const chatUrl = `https://www.twitch.tv/embed/${encodeURIComponent(currentCh)}/chat?parent=${parent}&darkpopout`;
+
+                stage.innerHTML = `
+                  <iframe class="tw-iframe" src="${playerUrl}" allowfullscreen allow="autoplay; fullscreen"></iframe>
+                  ${showChat ? `<iframe class="tw-chat" src="${chatUrl}"></iframe>` : ""}
+                `;
+              }
+
+              body.querySelectorAll(".tw-ch-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                  currentCh = btn.dataset.ch;
+                  beep(680, 0.04, "sine");
+                  renderPlayer();
+                });
+              });
+
+              body.querySelector("#twGoBtn").addEventListener("click", () => {
+                const v = customInp.value.trim().toLowerCase();
+                if (!v) return;
+                currentCh = v;
+                beep(680, 0.04, "sine");
+                renderPlayer();
+              });
+
+              customInp.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") { e.preventDefault(); body.querySelector("#twGoBtn").click(); }
+              });
+
+              chatBtn.addEventListener("click", () => {
+                showChat = !showChat;
+                chatBtn.textContent = showChat ? "Чат: ON" : "Чат: OFF";
+                chatBtn.classList.toggle("active", showChat);
+                renderPlayer();
+              });
+
+              renderPlayer();
+            }
+          });
+          return entry;
+        }
+      },
+
+      radar: {
+        id: "app-radar", title: "Radar.app", icon: "📡",
+        open: () => createAppWindow({
+          id: "app-radar", title: "Радар аномалий // Клевер", icon: "📡",
+          width: 370, height: 335,
+          onMount: (body) => {
+            body.innerHTML = `
+              <div class="app-pad">
+                <canvas width="340" height="205" class="ext-canvas" id="extRadarCanvas"></canvas>
+                <div class="ctrl-strip">
+                  <button class="mini-btn active" data-range="2200">2200м</button>
+                  <button class="mini-btn" data-range="5000">5000м</button>
+                  <button class="mini-btn" id="radarPingBtn" style="margin-left:auto; color:var(--gold); border-color:var(--gold);">[ PING ]</button>
+                </div>
+                <div id="radarTargetInfo" style="color:var(--muted);">Кликните по точке или нажмите PING.</div>
+              </div>
+            `;
+            const canvas = body.querySelector("#extRadarCanvas"), ctx = canvas.getContext("2d"), info = body.querySelector("#radarTargetInfo");
+            let range = 2200, angle = 0, pingRadius = 0, pinging = false;
+            const targets = [
+              { nx: 0.22, ny: -0.35, color: "#38bdf8", name: "МИП-06", desc: "Калибровка протокола • 110°C" },
+              { nx: -0.45, ny: 0.22, color: "#facc15", name: "Клевер", desc: "Метеостанция • Поиск аномалий" },
+              { nx: -0.25, ny: -0.58, color: "#f87171", name: "Портал", desc: "Координаты: -650 -420" },
+              { nx: 0.56, ny: 0.4, color: "#e879f9", name: "Бункер ???", desc: "Координаты: -34 -6 996" }
+            ];
+            body.querySelectorAll("[data-range]").forEach(b => b.addEventListener("click", () => {
+              body.querySelectorAll("[data-range]").forEach(x => x.classList.remove("active"));
+              b.classList.add("active"); range = parseInt(b.dataset.range, 10);
+            }));
+            body.querySelector("#radarPingBtn").addEventListener("click", () => {
+              pinging = true; pingRadius = 4; beep(980, 0.12, "sine");
+              info.innerHTML = `<span style="color:var(--green);">[PING] Объектов в радиусе ${range}м: ${targets.length}</span>`;
+            });
+            canvas.addEventListener("click", (e) => {
+              const rect = canvas.getBoundingClientRect();
+              const mx = (e.clientX - rect.left) * (canvas.width / rect.width), my = (e.clientY - rect.top) * (canvas.height / rect.height);
+              const cx = canvas.width / 2, cy = canvas.height / 2, maxR = 86, scale = 2200 / range;
+              const hit = targets.find(t => Math.hypot(mx - (cx + t.nx * maxR * scale), my - (cy + t.ny * maxR * scale)) < 16);
+              if (hit) { beep(760, 0.06); info.innerHTML = `<b style="color:${hit.color};">[${hit.name}]</b> ${hit.desc}`; }
+            });
+            function loop() {
+              if (!document.body.contains(canvas)) return;
+              const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, maxR = 86;
+              ctx.fillStyle = "rgba(3, 5, 8, 0.25)"; ctx.fillRect(0, 0, w, h);
+              ctx.strokeStyle = "rgba(56, 189, 248, 0.2)"; ctx.lineWidth = 1;
+              [28, 57, 86].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); });
+              ctx.beginPath(); ctx.moveTo(cx - maxR - 6, cy); ctx.lineTo(cx + maxR + 6, cy); ctx.moveTo(cx, cy - maxR - 6); ctx.lineTo(cx, cy + maxR + 6); ctx.stroke();
+              angle += 0.03; ctx.strokeStyle = "rgba(52, 211, 153, 0.8)"; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(angle) * maxR, cy + Math.sin(angle) * maxR); ctx.stroke();
+              if (pinging) {
+                pingRadius += 2.6; ctx.strokeStyle = `rgba(250, 204, 21, ${Math.max(0, 1 - pingRadius / maxR)})`;
+                ctx.beginPath(); ctx.arc(cx, cy, pingRadius, 0, Math.PI * 2); ctx.stroke();
+                if (pingRadius >= maxR) pinging = false;
+              }
+              const scale = 2200 / range;
+              targets.forEach(t => {
+                const px = cx + t.nx * maxR * scale, py = cy + t.ny * maxR * scale;
+                ctx.fillStyle = t.color; ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+                ctx.font = "9px JetBrains Mono, monospace"; ctx.fillText(t.name, px + 7, py + 3);
+              });
+              requestAnimationFrame(loop);
+            }
+            loop();
+          }
+        })
+      },
+
+      cctv: {
+        id: "app-cctv", title: "CCTV.app", icon: "📹",
+        open: () => createAppWindow({
+          id: "app-cctv", title: "CCTV // Сеть камер 1997", icon: "📹",
+          width: 375, height: 370,
+          onMount: (body) => {
+            body.innerHTML = `
+              <div class="app-pad">
+                <canvas width="345" height="135" class="ext-canvas" id="cctvMain"></canvas>
+                <div class="ctrl-strip">
+                  <span id="cctvStatus" style="color:var(--red); font-weight:700;">● CAM-01 КОРИДОР</span>
+                  <button class="mini-btn" id="nvgBtn" style="margin-left:auto;">[ NVG: OFF ]</button>
+                </div>
+                <div class="cctv-grid">
+                  <div class="cctv-cell selected" data-cam="0"><canvas width="160" height="56" class="ext-canvas" style="border:none;"></canvas><span class="cctv-label">CAM-01 КОРИДОР</span></div>
+                  <div class="cctv-cell" data-cam="1"><canvas width="160" height="56" class="ext-canvas" style="border:none;"></canvas><span class="cctv-label">CAM-02 ЛЕС</span></div>
+                  <div class="cctv-cell" data-cam="2"><canvas width="160" height="56" class="ext-canvas" style="border:none;"></canvas><span class="cctv-label">CAM-03 ОБСЕРВ.</span></div>
+                  <div class="cctv-cell" data-cam="3"><canvas width="160" height="56" class="ext-canvas" style="border:none;"></canvas><span class="cctv-label">CAM-04 [СЕКРЕТ]</span></div>
+                </div>
+              </div>
+            `;
+            const mainCanvas = body.querySelector("#cctvMain"), mCtx = mainCanvas.getContext("2d");
+            const statusEl = body.querySelector("#cctvStatus"), nvgBtn = body.querySelector("#nvgBtn");
+            const cells = [...body.querySelectorAll(".cctv-cell")];
+            const names = ["● CAM-01 КОРИДОР", "● CAM-02 ЛЕС", "● CAM-03 ОБСЕРВ.", "● CAM-04 [СЕКРЕТ]"];
+            let selected = 0, nvg = false, tick = 0;
+
+            cells.forEach(c => c.addEventListener("click", () => {
+              cells.forEach(x => x.classList.remove("selected")); c.classList.add("selected");
+              selected = parseInt(c.dataset.cam, 10); statusEl.textContent = names[selected]; beep(600, 0.04);
+            }));
+            nvgBtn.addEventListener("click", () => {
+              nvg = !nvg; nvgBtn.textContent = nvg ? "[ NVG: ON ]" : "[ NVG: OFF ]";
+              nvgBtn.classList.toggle("active", nvg); beep(820, 0.05, "sine");
+            });
+
+            function drawCamScene(ctx, w, h, camIdx, isMain) {
+              ctx.fillStyle = nvg ? "#021409" : "#050609"; ctx.fillRect(0, 0, w, h);
+              ctx.strokeStyle = nvg ? "#34d399" : "#64748b"; ctx.lineWidth = isMain ? 2 : 1;
+              if (camIdx === 0) {
+                ctx.strokeRect(w * 0.35, h * 0.25, w * 0.3, h * 0.5);
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w * 0.35, h * 0.25); ctx.moveTo(w, 0); ctx.lineTo(w * 0.65, h * 0.25); ctx.stroke();
+              } else if (camIdx === 1) {
+                for (let i = 1; i <= 5; i++) { ctx.beginPath(); ctx.moveTo(w * (i / 6), h); ctx.lineTo(w * (i / 6), h * 0.3); ctx.stroke(); }
+              } else if (camIdx === 2) {
+                ctx.beginPath(); ctx.arc(w / 2, h * 0.8, w * 0.25, Math.PI, 0); ctx.stroke();
+              } else {
+                ctx.strokeStyle = nvg ? "#4ade80" : "#581c87";
+                ctx.beginPath(); ctx.ellipse(w / 2, h / 2, w * 0.22, h * 0.2, 0, 0, Math.PI * 2); ctx.stroke();
+                ctx.fillStyle = nvg ? "#4ade80" : "#3b0764";
+                ctx.beginPath(); ctx.arc(w / 2, h / 2, h * 0.1, 0, Math.PI * 2); ctx.fill();
+                if (nvg && isMain) { ctx.fillStyle = "#4ade80"; ctx.font = "bold 16px JetBrains Mono, monospace"; ctx.fillText("PIN: 1997", w / 2 - 44, h - 12); }
+              }
+              ctx.fillStyle = nvg ? "rgba(74, 222, 128, 0.12)" : "rgba(255, 255, 255, 0.08)";
+              for (let i = 0; i < (isMain ? 26 : 9); i++) ctx.fillRect(Math.random() * w, Math.random() * h, Math.random() * 14, 1);
+              if (isMain) {
+                ctx.fillStyle = nvg ? "#4ade80" : "#f87171"; ctx.font = "10px JetBrains Mono, monospace";
+                ctx.fillText(`14.09.1997 // 11:20:${String(Math.floor(tick / 30) % 60).padStart(2, "0")}`, 10, 16);
+              }
+            }
+            function loop() {
+              if (!document.body.contains(mainCanvas)) return;
+              tick++; drawCamScene(mCtx, mainCanvas.width, mainCanvas.height, selected, true);
+              cells.forEach((cell, idx) => { const c = cell.querySelector("canvas"); drawCamScene(c.getContext("2d"), c.width, c.height, idx, false); });
+              requestAnimationFrame(loop);
+            }
+            loop();
+          }
+        })
+      },
+
+      keypad: {
+        id: "app-keypad", title: "Keypad.app", icon: "🔐",
+        open: () => createAppWindow({
+          id: "app-keypad", title: "Кодовый замок (PIN)", icon: "🔐",
+          width: 280, height: 325,
+          onMount: (body) => {
+            body.innerHTML = `
+              <div class="app-pad">
+                <div class="pin-display" id="pinDisplay">____</div>
+                <div class="pin-grid">${[1,2,3,4,5,6,7,8,9,"CLR",0,"OK"].map(k => `<button class="pin-key" type="button" data-k="${k}">${k}</button>`).join("")}</div>
+                <div id="pinMsg" style="color:var(--muted);">Введите 4-значный PIN.</div>
+              </div>
+            `;
+            let pin = ""; const disp = body.querySelector("#pinDisplay"), msg = body.querySelector("#pinMsg");
+            body.querySelectorAll(".pin-key").forEach(btn => btn.addEventListener("click", () => {
+              const k = btn.dataset.k;
+              if (k === "CLR") { pin = ""; beep(340, 0.04); disp.textContent = "____"; return; }
+              if (k === "OK") {
+                if (pin === "1997") {
+                  beep(980, 0.16, "sine"); msg.style.color = "var(--green)";
+                  msg.innerHTML = `<b>[ОТКРЫТО]</b> Код 1997 принят.`;
+                } else {
+                  beep(170, 0.16, "sawtooth"); triggerGlitch(true);
+                  msg.style.color = "var(--red)"; msg.textContent = "НЕВЕРНЫЙ PIN!"; pin = "";
+                }
+                disp.textContent = pin.padEnd(4, "_"); return;
+              }
+              if (pin.length < 4) { pin += k; beep(660 + parseInt(k, 10) * 20, 0.03); disp.textContent = pin.padEnd(4, "_"); }
+            }));
+          }
+        })
+      },
+
+      power: {
+        id: "app-power", title: "Power.app", icon: "⚡",
+        open: () => createAppWindow({
+          id: "app-power", title: "Узлы питания станции", icon: "⚡",
+          width: 340, height: 300,
+          onMount: (body) => {
+            const nodes = [
+              { name: "Узел A (Реактор)", val: 35, on: false },
+              { name: "Узел B (Резерв)", val: 15, on: false },
+              { name: "Узел C (Маяк)", val: 40, on: false },
+              { name: "Узел D (Антенна)", val: 25, on: false }
+            ];
+            body.innerHTML = `
+              <div class="app-pad">
+                <div style="display:flex; justify-content:space-between;"><span>Нагрузка:</span><b id="powerRead" style="color:var(--accent);">0% / 100%</b></div>
+                <div class="power-meter"><div class="power-fill" id="powerFill"></div></div>
+                <div id="breakersList" style="display:flex; flex-direction:column; gap:6px;"></div>
+                <div id="powerMsg" style="color:var(--muted);">Подайте ровно 100% питания.</div>
+              </div>
+            `;
+            const list = body.querySelector("#breakersList"), read = body.querySelector("#powerRead"), fill = body.querySelector("#powerFill"), msg = body.querySelector("#powerMsg");
+            function render() {
+              list.innerHTML = nodes.map((n, idx) => `<div class="breaker-row"><span>${n.name} <small style="color:var(--muted);">(+${n.val}%)</small></span><button class="switch-btn ${n.on ? "on" : ""}" data-idx="${idx}">${n.on ? "ON" : "OFF"}</button></div>`).join("");
+              const total = nodes.reduce((s, n) => s + (n.on ? n.val : 0), 0);
+              read.textContent = `${total}% / 100%`; fill.style.width = `${Math.min(total, 100)}%`;
+              if (total === 100) {
+                fill.style.background = "var(--green)"; read.style.color = "var(--green)"; msg.style.color = "var(--green)";
+                msg.innerHTML = `<b>[СИНХРОНИЗАЦИЯ 100%]</b> Питание подано.`; beep(920, 0.16, "sine");
+              } else if (total > 100) {
+                fill.style.background = "var(--red)"; read.style.color = "var(--red)"; msg.style.color = "var(--red)";
+                msg.textContent = "ПЕРЕГРУЗКА!"; triggerGlitch(true); beep(190, 0.15, "sawtooth");
+              } else {
+                fill.style.background = "var(--accent)"; read.style.color = "var(--accent)"; msg.style.color = "var(--muted)";
+                msg.textContent = "Подайте ровно 100% питания.";
+              }
+              list.querySelectorAll(".switch-btn").forEach(btn => btn.addEventListener("click", () => {
+                const i = parseInt(btn.dataset.idx, 10); nodes[i].on = !nodes[i].on; beep(nodes[i].on ? 720 : 420, 0.04); render();
+              }));
+            }
+            render();
+          }
+        })
+      }
+    };
+
+    function unlockAndOpenApp(appKey, arg) {
+      if (!state.unlockedApps.includes(appKey)) {
+        state.unlockedApps.push(appKey);
+        saveState();
+      }
+      APPS[appKey].open(arg);
+      showToast(`Запущено приложение <b>${APPS[appKey].title}</b>`);
+    }
+
+    function getAvailableAppKeys() {
+      const base = ["terminal", "note"];
+      const extras = state.debug ? ["radar", "cctv", "keypad", "power", "twitch"] : state.unlockedApps;
+      return [...new Set([...base, ...extras])].filter(k => APPS[k]);
+    }
+
+    function renderDesktopIcons() {
+      const keys = getAvailableAppKeys();
+      desktopIconsEl.innerHTML = "";
+      keys.forEach(k => {
+        const app = APPS[k];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "d-icon";
+        btn.innerHTML = `<div class="d-icon-glyph">${app.icon}</div><div class="d-icon-name">${app.title}</div>`;
+
+        btn.addEventListener("pointerdown", (e) => {
+          e.stopPropagation();
+          desktopIconsEl.querySelectorAll(".d-icon").forEach(x => x.classList.remove("selected"));
+          btn.classList.add("selected");
+          if (e.pointerType === "touch") {
+            beep(680, 0.03, "sine");
+            app.open();
+          }
+        });
+
+        btn.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          beep(680, 0.03, "sine");
+          app.open();
+        });
+
+        desktopIconsEl.appendChild(btn);
+      });
+    }
+
+    function renderStartMenu() {
+      const keys = getAvailableAppKeys();
+      startMenuItems.innerHTML = "";
+      keys.forEach(k => {
+        const app = APPS[k];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sm-item";
+        btn.innerHTML = `<span>${app.icon}</span><span>${app.title}</span>`;
+        btn.addEventListener("click", () => {
+          startMenu.classList.remove("open"); startBtn.classList.remove("open");
+          app.open();
+        });
+        startMenuItems.appendChild(btn);
+      });
+    }
+
+    function addLine(html, cls = "") {
+      if (!termLogEl) return null;
+      const div = document.createElement("div");
+      div.className = `line ${cls}`;
+      div.innerHTML = html;
+      termLogEl.appendChild(div);
+      termLogEl.scrollTop = termLogEl.scrollHeight;
+      return div;
+    }
+
+    function renderDeskNote() {
+      if (!noteCmdsListEl || !noteCountEl) return;
+      noteCountEl.textContent = `${state.enteredCommands.length} шт.`;
+      noteCmdsListEl.innerHTML = "";
+      state.enteredCommands.forEach(c => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const isBase = BASE_NOTE_COMMANDS.includes(c.toLowerCase());
+        btn.className = `note-cmd-chip ${isBase ? "base" : ""}`;
+        btn.textContent = c;
+        btn.addEventListener("click", () => {
+          APPS.terminal.open();
+          if (cliInputEl) { cliInputEl.value = c; cliInputEl.focus(); }
+        });
+        noteCmdsListEl.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 6. РАМКА ВЫДЕЛЕНИЯ НА РАБОЧЕМ СТОЛЕ + КОНТЕКСТНОЕ МЕНЮ (ПКМ)
+    // =========================================================================
+    let marqueeStart = null;
+    desktop.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      if (e.target.closest(".os-window") || e.target.closest(".d-icon") || e.target.closest(".bg-watcher-eye")) return;
+      desktopIconsEl.querySelectorAll(".d-icon").forEach(x => x.classList.remove("selected"));
+      marqueeStart = { x: e.clientX, y: e.clientY };
+      marqueeBox.style.left = `${e.clientX}px`;
+      marqueeBox.style.top = `${e.clientY}px`;
+      marqueeBox.style.width = "0px";
+      marqueeBox.style.height = "0px";
+      marqueeBox.style.display = "block";
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!marqueeStart) return;
+      const x1 = Math.min(marqueeStart.x, e.clientX);
+      const y1 = Math.min(marqueeStart.y, e.clientY);
+      const w = Math.abs(e.clientX - marqueeStart.x);
+      const h = Math.abs(e.clientY - marqueeStart.y);
+      marqueeBox.style.left = `${x1}px`;
+      marqueeBox.style.top = `${y1}px`;
+      marqueeBox.style.width = `${w}px`;
+      marqueeBox.style.height = `${h}px`;
+
+      desktopIconsEl.querySelectorAll(".d-icon").forEach(icon => {
+        const r = icon.getBoundingClientRect();
+        const hit = !(r.right < x1 || r.left > x1 + w || r.bottom < y1 || r.top > y1 + h);
+        icon.classList.toggle("selected", hit);
+      });
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (marqueeStart) {
+        marqueeStart = null;
+        marqueeBox.style.display = "none";
+      }
+    });
+
+    desktop.addEventListener("contextmenu", (e) => {
+      if (e.target.closest(".os-window")) return;
+      e.preventDefault();
+      startMenu.classList.remove("open");
+      startBtn.classList.remove("open");
+      const maxX = window.innerWidth - 240;
+      const maxY = window.innerHeight - 250;
+      ctxMenu.style.left = `${Math.min(e.clientX, maxX)}px`;
+      ctxMenu.style.top = `${Math.min(e.clientY, maxY)}px`;
+      ctxMenu.classList.add("open");
+    });
+
+    ctxMenu.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-act]");
+      if (!btn) return;
+      ctxMenu.classList.remove("open");
+      const act = btn.dataset.act;
+      if (act === "open-terminal") APPS.terminal.open();
+      if (act === "open-note") APPS.note.open();
+      if (act === "cascade") cascadeWindows();
+      if (act === "toggle-all") toggleMinimizeAll();
+      if (act === "toggle-vhs") { state.vhs = !state.vhs; saveState(); triggerGlitch(false); }
+      if (act === "sysinfo") APPS.sysinfo.open();
+    });
+
+    // =========================================================================
+    // 7. ГЛАЗА НА РАБОЧЕМ СТОЛЕ (УРОВЕНЬ 0 -> 1 ADMIN)
+    // =========================================================================
+    function spawnEyes(mode = "initial") {
+      clearPageEyes();
+      eyesTracking = true;
+
+      const positions = [
+        { left: "16%", top: "14%" },
+        { left: "36%", top: "22%" },
+        { left: "20%", top: "48%" },
+        { left: "40%", top: "64%" },
+        { left: "16%", top: "76%" },
+        { left: "48%", top: "10%" }
+      ];
+      let remaining = positions.length;
+
+      positions.forEach(pos => {
+        const el = document.createElement("div");
+        el.className = "bg-watcher-eye";
+        Object.assign(el.style, pos);
+        el.innerHTML = `
+          <svg viewBox="0 0 80 42" width="100%" height="100%">
+            <ellipse cx="40" cy="21" rx="36" ry="17" fill="#090311" stroke="#e879f9" stroke-width="2.5"/>
+            <circle cx="40" cy="21" r="10" fill="#a855f7" class="iris"/>
+            <circle cx="40" cy="21" r="4.5" fill="#05020a" class="pupil"/>
+          </svg>
+        `;
+        el.addEventListener("click", () => {
+          if (el.classList.contains("closing")) return;
+          el.classList.add("closing");
+          beep(300 + remaining * 60, 0.08, "sine");
+          remaining--;
+          setTimeout(() => el.remove(), 260);
+
+          if (remaining === 0) {
+            eyesTracking = false;
+            triggerGlitch(true);
+            if (mode === "initial" && state.level < 1) {
+              state.level = 1;
+              saveState();
+              beep(880, 0.16, "sine");
+              addLine("[СИСТЕМА]: Наблюдение прервано.", "lore");
+              addLine(`[ДОСТУП] Присвоен уровень <b style="color:${LEVELS[1].color}">ADMIN (1/5)</b>.`, "ok");
+              showToast(`Доступ повышен: <b style="color:${LEVELS[1].color}">ADMIN (1/5)</b>`);
+            } else {
+              addLine("[СИСТЕМА]: Глаза исчезли.", "sys");
+            }
+          }
+        });
+        pageStage.appendChild(el);
+      });
+    }
+
+    function clearPageEyes() {
+      eyesTracking = false;
+      pageStage.innerHTML = "";
+    }
+
+    document.addEventListener("mousemove", (e) => {
+      if (!eyesTracking) return;
+      document.querySelectorAll(".bg-watcher-eye").forEach(eye => {
+        const rect = eye.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+        const ang = Math.atan2(e.clientY - cy, e.clientX - cx);
+        const dx = Math.cos(ang) * 7, dy = Math.sin(ang) * 4;
+        const iris = eye.querySelector(".iris"), pupil = eye.querySelector(".pupil");
+        if (iris && pupil) {
+          iris.setAttribute("cx", 40 + dx); iris.setAttribute("cy", 21 + dy);
+          pupil.setAttribute("cx", 40 + dx * 1.15); pupil.setAttribute("cy", 21 + dy * 1.15);
+        }
+      });
+    });
+
+    // =========================================================================
+    // 8. ИВЕНТЫ И СКРИМЕРЫ
+    // =========================================================================
+    const SCREAMER_SVG = `
+      <svg class="scare-face" viewBox="0 0 400 340" xmlns="http://www.w3.org/2000/svg">
+        <path d="M90,45 C140,10 260,10 310,45 C355,110 345,250 280,315 C220,340 180,340 120,315 C55,250 45,110 90,45 Z" fill="#0d040c" stroke="#e879f9" stroke-width="4"/>
+        <ellipse cx="145" cy="128" rx="44" ry="30" fill="#000" stroke="#f87171" stroke-width="3"/>
+        <ellipse cx="255" cy="128" rx="44" ry="30" fill="#000" stroke="#e879f9" stroke-width="3"/>
+        <circle cx="145" cy="128" r="14" fill="#f87171"/><circle cx="255" cy="128" r="18" fill="#e879f9"/>
+        <circle cx="145" cy="128" r="5" fill="#fff"/><circle cx="255" cy="128" r="5" fill="#000"/>
+        <path d="M125,215 Q200,185 275,215 Q285,295 200,300 Q115,295 125,215 Z" fill="#000" stroke="#f87171" stroke-width="4"/>
+        <path d="M145,212 L152,245 M175,204 L178,242 M200,202 L200,245 M225,204 L222,242 M255,212 L248,245" stroke="#fecaca" stroke-width="3"/>
+      </svg>
+    `;
+
+    async function runEvent(name, extraArg) {
+      const ev = (name || "").toLowerCase();
+      if (ev === "radar") { unlockAndOpenApp("radar"); addLine("[EyeOS]: Приложение Radar.app запущено.", "ok"); return true; }
+      if (ev === "cctv") { unlockAndOpenApp("cctv"); addLine("[EyeOS]: Приложение CCTV.app запущено.", "ok"); return true; }
+      if (ev === "keypad") { unlockAndOpenApp("keypad"); addLine("[EyeOS]: Приложение Keypad.app запущено.", "ok"); return true; }
+      if (ev === "power" || ev === "nodes") { unlockAndOpenApp("power"); addLine("[EyeOS]: Приложение Power.app запущено.", "ok"); return true; }
+      if (ev === "twitch") { unlockAndOpenApp("twitch", extraArg); addLine("[EyeOS]: Приложение Twitch.app запущено.", "ok"); return true; }
+      if (ev === "eyes") { spawnEyes("event"); triggerGlitch(true); addLine("[ВНИМАНИЕ]: Глаза снова открылись.", "lore"); return true; }
+
+      if (ev === "screamer" || ev === "jumpscare") {
+        scareOverlay.className = "scare-overlay active strobe"; scareOverlay.innerHTML = SCREAMER_SVG;
+        triggerGlitch(true); playScreamerSound(0.75);
+        await new Promise(r => setTimeout(r, 950));
+        scareOverlay.className = "scare-overlay"; scareOverlay.innerHTML = "";
+        addLine("[SIGNAL_LOST]: ОНО УВИДЕЛО ТЕБЯ.", "warn");
+        return true;
+      }
+
+      if (ev === "blackout") {
+        inputLocked = true; beep(140, 0.45, "sawtooth", 0.08);
+        scareOverlay.className = "scare-overlay active";
+        scareOverlay.innerHTML = `<div class="blackout-eyes" id="boEyes"><div class="eye-glow"></div><div class="eye-glow"></div></div>`;
+        await new Promise(r => setTimeout(r, 700));
+        const eyes = document.getElementById("boEyes"); if (eyes) eyes.classList.add("visible");
+        beep(95, 0.35, "sine", 0.07); await new Promise(r => setTimeout(r, 1100));
+        scareOverlay.className = "scare-overlay"; scareOverlay.innerHTML = "";
+        state.theme = "crimson"; saveState(); inputLocked = false;
+        if (cliInputEl) cliInputEl.focus();
+        addLine("[АВАРИЙНОЕ ПИТАНИЕ]: Свет отключён.", "warn");
+        return true;
+      }
+
+      if (ev === "stalker") {
+        inputLocked = true; state.theme = "void"; saveState();
+        addLine("[СИСТЕМА]: Внешнее подключение к клавиатуре...", "lore");
+        await new Promise(r => setTimeout(r, 550));
+        const ghostMsg = "я вижу тебя прямо сейчас...";
+        if (cliInputEl) {
+          cliInputEl.value = "";
+          for (const ch of ghostMsg) { cliInputEl.value += ch; beep(440, 0.025, "sine", 0.03); await new Promise(r => setTimeout(r, 80)); }
+        }
+        await new Promise(r => setTimeout(r, 400));
+        triggerGlitch(true); playScreamerSound(0.25);
+        addLine(`THEEYE@VOID:~# ${cliInputEl ? cliInputEl.value : ghostMsg}`, "intruder");
+        if (cliInputEl) { cliInputEl.value = ""; cliInputEl.focus(); }
+        inputLocked = false;
+        return true;
+      }
+
+      if (ev === "breach") {
+        inputLocked = true; addLine("[ВНИМАНИЕ] НАРУШЕНИЕ ПРОТОКОЛА ИЗОЛЯЦИИ!", "warn");
+        for (let i = 3; i >= 1; i--) {
+          beep(880, 0.14, "square", 0.06); addLine(`>>> СБОЙ ЧЕРЕЗ ${i}...`, "warn"); triggerGlitch(true);
+          await new Promise(r => setTimeout(r, 600));
+        }
+        await runEvent("screamer");
+        state.theme = "crimson"; state.vhs = true; state.corrupt = true; saveState();
+        inputLocked = false; if (cliInputEl) cliInputEl.focus();
+        return true;
+      }
+
+      addLine("Ивенты: event radar, event cctv, event keypad, event power, event twitch, event eyes, event screamer, event blackout, event stalker, event breach.", "sys");
+      return false;
+    }
+
+    // =========================================================================
+    // 9. ОБРАБОТЧИК КОМАНД
+    // =========================================================================
+    async function handleCommand(raw) {
+      if (inputLocked) return;
+      const trimmed = raw.trim().replace(/\s+/g, " ");
+      if (!trimmed) return;
+      cmdHistory.unshift(trimmed);
+      historyIdx = -1;
+
+      addLine(`${promptLabelEl ? promptLabelEl.textContent : "guest@eyeos:~$"} ${trimmed}`, "cmd");
+      beep(520, 0.035);
+
+      const parts = trimmed.split(" ");
+      const cmd = parts[0].toLowerCase();
+      const arg = parts.slice(1).join(" ");
+
+      if (cmd === "debug") {
+        if (arg === "off" && state.debug) {
+          state.debug = false; closeWindow("app-twitch"); saveState();
+          addLine("[DEBUG] Режим отладки отключён.", "sys");
+        } else if (checkDebugSecret(arg)) {
+          state.debug = true; state.level = Math.max(state.level, 5);
+          clearPageEyes(); saveState(); beep(980, 0.16, "sine");
+          showToast("Активирован режим <b>DEBUG (MAX)</b>");
+          addLine("[DEBUG] Скрытый режим <b>DEBUG</b> активирован. Разблокированы все приложения (включая Twitch.app) и функции уровней.", "ok");
+        } else {
+          addLine(`Неизвестная команда «${trimmed}». Введите <b>help</b>.`, "warn");
+        }
+        return;
+      }
+
+      if (!arg && textToMorse(cmd) === PUZZLE_CONFIG.level2Morse) {
+        if (state.level < 1 && !state.debug) {
+          beep(190, 0.14, "sawtooth");
+          addLine("[ACCESS DENIED] Требуется уровень допуска <b>ADMIN (1/5)</b>.", "warn");
+        } else {
+          state.level = Math.max(state.level, 2);
+          recordValidCommand(cmd); saveState(); beep(940, 0.15, "sine"); triggerGlitch(false);
+          showToast(`Доступ повышен: <b style="color:${LEVELS[2].color}">ENTITY (2/5)</b>`);
+          addLine("[ПРОТОКОЛ ПРИНЯТ] Ключ подтверждён.", "lore");
+          addLine(`[ДОСТУП] Присвоен уровень <b style="color:${LEVELS[2].color}">ENTITY (2/5)</b>.`, "ok");
+        }
+        return;
+      }
+
+      switch (cmd) {
+        case "help": {
+          let helpText =
+`<b>[КОМАНДЫ]</b>
+• <b>levels</b> — показать уровни допуска
+• <b>vhs</b> — переключить режим плёнки
+• <b>clear</b> — очистить экран
+• <b>reset</b> — сбросить прогресс`;
+          if (state.debug) {
+            helpText +=
+`\n\n<b>[DEBUG // ПРИЛОЖЕНИЯ И ИВЕНТЫ]</b>
+• <b>event radar</b> | <b>event cctv</b> | <b>event keypad</b> | <b>event power</b> | <b>event twitch</b> | <b>event eyes</b>
+• <b>event screamer</b> | <b>event blackout</b> | <b>event stalker</b> | <b>event breach</b>
+• <b>theme default</b> | <b>theme crimson</b> | <b>theme void</b> | <b>theme matrix</b>
+• <b>corrupt</b> | <b>flip</b> | <b>restore</b> | <b>unlock &lt;пароль&gt;</b> | <b>debug off</b>`;
+          }
+          addLine(helpText, "sys");
+          recordValidCommand("help");
+          break;
+        }
+
+        case "levels": {
+          const lines = LEVELS.map(l => `${l.id}. <b style="color:${l.color}">${l.label}</b> — ${(state.level >= l.id || state.debug) ? "✔ ОТКРЫТ" : "🔒"}`);
+          if (state.debug) lines.push(`D. <b style="color:#fbbf24">DEBUG</b> — ✔ АКТИВЕН`);
+          addLine(lines.join("\n"), "sys");
+          recordValidCommand("levels");
+          break;
+        }
+
+        case "vhs":
+          state.vhs = !state.vhs; recordValidCommand("vhs"); saveState(); triggerGlitch(false);
+          addLine(`[VHS]: ${state.vhs ? "ВКЛ" : "ВЫКЛ"}.`, "sys");
+          break;
+
+        case "clear":
+          if (termLogEl) termLogEl.innerHTML = "";
+          addLine("Экран очищен.", "sys");
+          recordValidCommand("clear");
+          break;
+
+        case "reset":
+          localStorage.removeItem(PUZZLE_CONFIG.storageKey);
+          state = createDefaultState();
+          ["app-radar", "app-cctv", "app-keypad", "app-power", "app-twitch", "app-sysinfo"].forEach(closeWindow);
+          saveState();
+          APPS.note.open();
+          APPS.terminal.open();
+          spawnEyes("initial");
+          addLine("[СБРОС] Прогресс сброшен.", "warn");
+          break;
+
+        case "theme": {
+          if (!state.debug) { addLine(`Неизвестная команда «${trimmed}». Введите <b>help</b>.`, "warn"); break; }
+          const t = arg.toLowerCase();
+          const map = { default: "default", crimson: "crimson", fallen: "crimson", void: "void", theeye: "void", eye: "void", matrix: "matrix" };
+          if (map[t]) {
+            state.theme = map[t]; recordValidCommand(`theme ${t}`); saveState(); triggerGlitch(false);
+            addLine(`[ТЕМА]: Установлена тема «${map[t]}».`, "ok");
+          } else {
+            addLine("Темы: theme default, theme crimson, theme void, theme matrix.", "sys");
+          }
+          break;
+        }
+
+        case "corrupt":
+          if (!state.debug) { addLine(`Неизвестная команда «${trimmed}». Введите <b>help</b>.`, "warn"); break; }
+          state.corrupt = !state.corrupt; recordValidCommand("corrupt"); saveState(); triggerGlitch(true);
+          addLine(`[ИСКАЖЕНИЕ]: ${state.corrupt ? "ВКЛ" : "ВЫКЛ"}.`, "warn");
+          break;
+
+        case "flip":
+          if (!state.debug) { addLine(`Неизвестная команда «${trimmed}». Введите <b>help</b>.`, "warn"); break; }
+          state.flipped = !state.flipped; recordValidCommand("flip"); saveState(); triggerGlitch(true);
+          addLine(`[ПЕРЕВОРОТ]: ${state.flipped ? "ВКЛ" : "ВЫКЛ"}.`, "warn");
+          break;
+
+        case "restore":
+          if (!state.debug) { addLine(`Неизвестная команда «${trimmed}». Введите <b>help</b>.`, "warn"); break; }
+          state.theme = "default"; state.vhs = false; state.corrupt = false; state.flipped = false;
+          recordValidCommand("restore"); saveState();
+          ["app-radar", "app-cctv", "app-keypad", "app-power", "app-twitch", "app-sysinfo"].forEach(closeWindow);
+          if (state.level >= 1 || state.debug) clearPageEyes();
+          addLine("[ВОССТАНОВЛЕНИЕ]: Вид и приложения сброшены.", "ok");
+          break;
+
+        case "event": {
+          if (!state.debug) { addLine(`Неизвестная команда «${trimmed}». Введите <b>help</b>.`, "warn"); break; }
+          const evParts = arg.split(" ");
+          const evName = evParts[0];
+          const evExtra = evParts.slice(1).join(" ");
+          const didRun = await runEvent(evName, evExtra);
+          if (didRun) recordValidCommand(`event ${arg.toLowerCase()}`);
+          break;
+        }
+
+        case "unlock": {
+          if (!state.debug) { addLine(`Неизвестная команда «${trimmed}». Введите <b>help</b>.`, "warn"); break; }
+          if (!arg) { addLine("Использование: unlock <пароль>", "sys"); break; }
+          const h = sha256(arg);
+          const match = PUZZLE_CONFIG.levelHashes.find(item => item.hash === h);
+          if (match) {
+            state.level = Math.max(state.level, match.level);
+            recordValidCommand(trimmed); saveState();
+            const lvlObj = LEVELS[state.level]; beep(880, 0.14, "sine");
+            addLine(`[УСПЕХ] Уровень доступа: <b style="color:${lvlObj.color}">${lvlObj.label} (${lvlObj.id}/5)</b>.`, "ok");
+          } else {
+            triggerGlitch(true); beep(180, 0.18, "sawtooth");
+            addLine("[ОШИБКА] Неверный пароль.", "warn");
+          }
+          break;
+        }
+
+        default:
+          addLine(`Неизвестная команда «${trimmed}». Введите <b>help</b>.`, "warn");
+      }
+    }
+
+    // =========================================================================
+    // 10. BOOT SEQUENCE И ГЛОБАЛЬНЫЕ СЛУШАТЕЛИ
+    // =========================================================================
+    const bootOverlay = document.getElementById("bootOverlay");
+    const bootLinesEl = document.getElementById("bootLines");
+    const bootBar = document.getElementById("bootBar");
+    const bootPct = document.getElementById("bootPct");
+    let bootTimers = [], bootDone = false;
+
+    function finishBoot() {
+      if (bootDone) return;
+      bootDone = true;
+      bootTimers.forEach(clearTimeout);
+      bootOverlay.classList.add("hidden");
+      if (state.level === 0 && !state.debug) spawnEyes("initial");
+      if (cliInputEl) cliInputEl.focus();
+    }
+
+    function startBoot() {
+      const steps = [
+        { t: "EyeOS v2.0 // KERNEL INITIALIZATION", cls: "sys", pct: 24, delay: 160 },
+        { t: "[OK] Инициализация оконного менеджера и ярлыков...", cls: "", pct: 54, delay: 480 },
+        { t: "[WARN] Обнаружены наблюдатели по периметру рабочего стола", cls: "warn", pct: 82, delay: 880 },
+        { t: "[OK] Система готова к работе.", cls: "sys", pct: 100, delay: 1300 }
+      ];
+      steps.forEach((s, idx) => {
+        bootTimers.push(setTimeout(() => {
+          const d = document.createElement("div");
+          d.className = `boot-line ${s.cls}`; d.textContent = s.t;
+          bootLinesEl.appendChild(d);
+          bootBar.style.width = `${s.pct}%`; bootPct.textContent = `${s.pct}%`;
+          if (idx === 2) {
+            document.body.classList.add("glitch-fx");
+            setTimeout(() => document.body.classList.remove("glitch-fx"), 250);
+          }
+        }, s.delay));
+      });
+      bootTimers.push(setTimeout(finishBoot, 1750));
+    }
+
+    document.getElementById("skipBoot").addEventListener("click", finishBoot);
+
+    document.addEventListener("keydown", (e) => {
+      if (!bootDone && (e.key === "Escape" || e.key === "Enter")) finishBoot();
+      if (e.key === "Escape") {
+        startMenu.classList.remove("open"); startBtn.classList.remove("open");
+        ctxMenu.classList.remove("open");
+      }
+      if (e.altKey && e.code === "KeyD") {
+        e.preventDefault();
+        toggleMinimizeAll();
+      }
+    });
+
+    vhsBtn.addEventListener("click", () => { state.vhs = !state.vhs; saveState(); triggerGlitch(false); });
+    soundBtn.addEventListener("click", () => {
+      soundOn = !soundOn; soundBtn.textContent = soundOn ? "ЗВУК: ON" : "ЗВУК: OFF";
+      if (soundOn) beep(700, 0.05);
+    });
+
+    document.getElementById("showDesktopBtn").addEventListener("click", toggleMinimizeAll);
+    document.getElementById("smToggleAll").addEventListener("click", () => { startMenu.classList.remove("open"); startBtn.classList.remove("open"); toggleMinimizeAll(); });
+    document.getElementById("smCascade").addEventListener("click", () => { startMenu.classList.remove("open"); startBtn.classList.remove("open"); cascadeWindows(); });
+    document.getElementById("smSysInfo").addEventListener("click", () => { startMenu.classList.remove("open"); startBtn.classList.remove("open"); APPS.sysinfo.open(); });
+
+    startBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      ctxMenu.classList.remove("open");
+      startMenu.classList.toggle("open");
+      startBtn.classList.toggle("open", startMenu.classList.contains("open"));
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#startMenu") && !e.target.closest("#startBtn")) {
+        startMenu.classList.remove("open"); startBtn.classList.remove("open");
+      }
+      if (!e.target.closest("#ctxMenu")) {
+        ctxMenu.classList.remove("open");
+      }
+    });
+
+    // Инициализация рабочего стола EyeOS
+    APPS.note.open();
+    APPS.terminal.open();
+    saveState();
+    startBoot();
+  </script>
+</body>
+</html>
